@@ -2,7 +2,7 @@
  *    Basado en https://github.com/wayoda/LedControl
  *    A library for controling Leds with a MAX7219/MAX7221
  *    Copyright (c) 2007 Eberhard Fahle
- * 
+ *
  *    Permission is hereby granted, free of charge, to any person
  *    obtaining a copy of this software and associated documentation
  *    files (the "Software"), to deal in the Software without
@@ -11,10 +11,10 @@
  *    copies of the Software, and to permit persons to whom the
  *    Software is furnished to do so, subject to the following
  *    conditions:
- * 
- *    This permission notice shall be included in all copies or 
+ *
+ *    This permission notice shall be included in all copies or
  *    substantial portions of the Software.
- * 
+ *
  *    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  *    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
  *    OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
@@ -51,7 +51,6 @@ void MatrizLed::begin(int dataPin, int clkPin, int csPin, int numDevices){
     SPI_MOSI=dataPin;
     SPI_CLK=clkPin;
     SPI_CS=csPin;
-    rotate = false;
     if(numDevices<=0 || numDevices>8 )
         numDevices=8;
     maxDevices=numDevices;
@@ -60,7 +59,7 @@ void MatrizLed::begin(int dataPin, int clkPin, int csPin, int numDevices){
     pinMode(SPI_CS,OUTPUT);
     digitalWrite(SPI_CS,HIGH);
     SPI_MOSI=dataPin;
-    for(int i=0;i<64;i++) 
+    for(int i=0;i<64;i++)
         status[i]=0x00;
     for(int i=0;i<maxDevices;i++) {
         spiTransfer(i,OP_DISPLAYTEST,0);
@@ -81,25 +80,6 @@ void MatrizLed::begin(int dataPin, int clkPin, int csPin, int numDevices){
         /* and clear the display */
         clearDisplay(address);
     }
-}
-
-void MatrizLed::rotar(bool r){
-    rotate = r;
-}
-
-void MatrizLed::rotar_caracter(uint8_t original[8]){
-  uint8_t temporal[8] = {0,0,0,0,0,0,0,0};
-  for (int i=0; i<8; i++){
-    bitWrite(temporal[7], i, bitRead(original[i], 0));
-    bitWrite(temporal[6], i, bitRead(original[i], 1));
-    bitWrite(temporal[5], i, bitRead(original[i], 2));
-    bitWrite(temporal[4], i, bitRead(original[i], 3));
-    bitWrite(temporal[3], i, bitRead(original[i], 4));
-    bitWrite(temporal[2], i, bitRead(original[i], 5));
-    bitWrite(temporal[1], i, bitRead(original[i], 6));
-    bitWrite(temporal[0], i, bitRead(original[i], 7));
-  }
-  memcpy(original, temporal, sizeof(temporal[0])*8);
 }
 
 int MatrizLed::getDeviceCount() {
@@ -125,7 +105,7 @@ void MatrizLed::setScanLimit(int addr, int limit) {
 void MatrizLed::setIntensity(int addr, int intensity) {
     if(addr<0 || addr>=maxDevices)
         return;
-    if(intensity>=0 && intensity<16)	
+    if(intensity>=0 && intensity<16)
         spiTransfer(addr, OP_INTENSITY,intensity);
 }
 
@@ -176,7 +156,7 @@ void MatrizLed::setColumn(int addr, int col, byte value) {
 
     if(addr<0 || addr>=maxDevices)
         return;
-    if(col<0 || col>7) 
+    if(col<0 || col>7)
         return;
     for(int row=0;row<8;row++) {
         val=value >> (7-row);
@@ -195,14 +175,14 @@ void MatrizLed::spiTransfer(int addr, volatile byte opcode, volatile byte data) 
     //put our device data into the array
     spidata[offset+1]=opcode;
     spidata[offset]=data;
-    //enable the line 
+    //enable the line
     digitalWrite(SPI_CS,LOW);
-    //Now shift out the data 
+    //Now shift out the data
     for(int i=maxbytes;i>0;i--)
         shiftOut(SPI_MOSI,SPI_CLK,MSBFIRST,spidata[i-1]);
     //latch the data onto the display
     digitalWrite(SPI_CS,HIGH);
-}    
+}
 
 
 void MatrizLed::borrar(){
@@ -215,7 +195,7 @@ void MatrizLed::escribirCaracter(char caracter, int posicion)
 {
     int posicion_caracter;
     // por defecto un asterisco
-    uint8_t codigocaracter[]= {B00000000, B00001000, B00101010, B00011100, B01110111, B00011100, B00101010, B00001000};
+    byte codigocaracter[]= {B00000000, B00001000, B00101010, B00011100, B01110111, B00011100, B00101010, B00001000};
 
     if (caracter >= 'A' && caracter <= 'Z'){
         posicion_caracter = ((int)caracter - 'A') * 8;
@@ -226,50 +206,34 @@ void MatrizLed::escribirCaracter(char caracter, int posicion)
     else if (caracter >= 'a' && caracter <= 'z'){
         posicion_caracter = ((int)caracter - 'a') * 8;
         for(int i=0; i<8; i++){
-            codigocaracter[i]=pgm_read_byte_near(tablaCaracteresMinuscula+i+posicion_caracter); 
+            codigocaracter[i]=pgm_read_byte_near(tablaCaracteresMinuscula+i+posicion_caracter);
         }
     }
     else if (caracter >= '0' && caracter <= '9'){
         posicion_caracter = ((int)caracter - '0') * 8;
         for(int i=0; i<8; i++){
-            codigocaracter[i]=pgm_read_byte_near(tablaNumeros+i+posicion_caracter); 
+            codigocaracter[i]=pgm_read_byte_near(tablaNumeros+i+posicion_caracter);
         }
     }
     else if (caracter == ' '){
         for(int i=0; i<8; i++){
-            codigocaracter[i]=0; 
+            codigocaracter[i]=0;
         }
     }
-    // if (rotate)
-    //     rotar_caracter(codigocaracter);
-    if (!rotate){
-        for(int i=0; i<8; i++){
-            int address = 0;
-            int posendisplay = posicion + i;
-            while (posendisplay > 7){
-                address++;
-                posendisplay -= 8;
-            }
-            if (address > getDeviceCount() -1 )
-                return;
-            setRow(address, posendisplay, codigocaracter[i]);
-            
-        } 
+
+
+    for(int i=0; i<8; i++){
+        int address = 0;
+        int posendisplay = posicion + i;
+        while (posendisplay > 7){
+            address++;
+            posendisplay -= 8;
+        }
+        if (address > getDeviceCount() -1 )
+            return;
+        setRow(address, posendisplay, codigocaracter[i]);
     }
-    else{
-        posicion = ((getDeviceCount()-1)*8)-posicion-1;
-        for(int i=7; i>=0; i--){
-            int address = getDeviceCount()-1;
-            int posendisplay = posicion - i;
-            while (posendisplay < 0){
-                address--;
-                posendisplay += 8;
-            }
-            if (address < -1)
-                return;
-            setColumn(address, posendisplay, codigocaracter[i]);
-        } 
-    }
+
 }
 
 void MatrizLed::escribirFrase(const char* frase){
@@ -277,9 +241,8 @@ void MatrizLed::escribirFrase(const char* frase){
 }
 
 void MatrizLed::escribirFrase(const char* frase, int posicion){
-    for (size_t i=0; i < strlen(frase); i++){
+    for (size_t i=0; i < strlen(frase); i++)
         escribirCaracter(frase[i], (i*8)+posicion);
-    }
 }
 
 void MatrizLed::escribirCifra(int cifra, int posicion){
@@ -300,7 +263,7 @@ void MatrizLed::escribirFraseScroll(const char* frase, unsigned long pausa){
     for(int i = inicio; i > -npasos; i--){
         escribirFrase(frase, i);
         delay(pausa);
-    }     
+    }
 }
 
 void MatrizLed::setIntensidad(int intensidad){
